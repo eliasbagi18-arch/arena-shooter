@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>میدان تیر</title>
+<style>
+:root{color-scheme:dark;--bg:#1f2a2e;--ink:#f2efe6;--gun:#f2b134}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:0;inset-inline:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;display:flex;justify-content:space-between;pointer-events:none;font-size:15px}
+#guns{position:fixed;bottom:0;inset-inline:0;display:flex;justify-content:center;gap:8px;padding:0 8px calc(10px + env(safe-area-inset-bottom,0px))}
+button{font:inherit;color:var(--ink);background:#0006;border:2px solid #fff3;border-radius:8px;padding:10px 14px}
+button.on{border-color:var(--gun);color:var(--gun)}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#1f2a2eee;text-align:center;padding:20px}
+#menu h1{margin:0;font-size:40px;color:var(--gun)}
+#menu p{margin:0;max-width:30ch;line-height:1.9}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="hp"></span><span id="wave"></span><span id="score"></span></div>
+<div id="guns"></div>
+<div id="menu"><h1>میدان تیر</h1><p id="msg">گوشی: انگشت سمت چپ برای حرکت، سمت راست برای نشانه‌گیری و شلیک.<br>کامپیوتر: WASD و موس، کلیدهای ۱ تا ۳ برای سلاح.</p><button id="go">شروع بازی</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
+let W,H;function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}size();addEventListener('resize',size);
+const guns=[{n:'تپانچه',cd:.3,p:1,s:.02,d:2,ammo:Infinity},{n:'شاتگان',cd:.7,p:6,s:.22,d:1.5,ammo:30},{n:'مسلسل',cd:.08,p:1,s:.09,d:1,ammo:150}];
+let pl,en,bu,drops,gi,score,wave,cool,run=false,last=0;
+const keys={},mouse={x:0,y:0,down:false},sticks={};
+guns.forEach((g,i)=>{const b=document.createElement('button');b.onclick=()=>{gi=i;hud()};$('guns').appendChild(b)});
+function hud(){$('hp').textContent='جان '+Math.max(0,Math.ceil(pl.hp));$('wave').textContent='موج '+wave.toLocaleString('fa');$('score').textContent='امتیاز '+score.toLocaleString('fa');
+[...$('guns').children].forEach((b,i)=>{const g=guns[i];b.textContent=g.n+' '+(i?pl.ammo[i].toLocaleString('fa'):'∞');b.className=i===gi?'on':''})}
+function start(){pl={x:W/2,y:H/2,a:0,hp:100,ammo:guns.map(g=>g.ammo)};en=[];bu=[];drops=[];gi=0;score=0;wave=0;cool=0;run=true;$('menu').style.display='none';next();hud()}
+function next(){wave++;for(let i=0;i<4+wave*2;i++){const side=Math.random()*4|0,big=wave>2&&Math.random()<.2;
+en.push({x:side<2?Math.random()*W:side==2?-30-i*8:W+30+i*8,y:side>1?Math.random()*H:side==0?-30-i*8:H+30+i*8,r:big?22:13,hp:big?8:2,v:(big?40:60)+wave*4+Math.random()*20})}}
+function shoot(){const g=guns[gi];if(cool>0)return;if(pl.ammo[gi]<=0){gi=0;hud();return}cool=g.cd;pl.ammo[gi]--;
+for(let i=0;i<g.p;i++){const a=pl.a+(Math.random()-.5)*g.s*2;bu.push({x:pl.x+Math.cos(a)*22,y:pl.y+Math.sin(a)*22,vx:Math.cos(a)*620,vy:Math.sin(a)*620,d:g.d,t:gi==1?.4:1.2})}hud()}
+function update(dt){cool-=dt;let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),my=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),fire=false;
+for(const s of Object.values(sticks)){const dx=s.x-s.ox,dy=s.y-s.oy,l=Math.hypot(dx,dy);if(s.move){if(l>6){mx=dx/Math.max(l,40);my=dy/Math.max(l,40)}}else{fire=true;if(l>12)pl.a=Math.atan2(dy,dx);else if(en.length){const t=en.reduce((a,b)=>Math.hypot(a.x-pl.x,a.y-pl.y)<Math.hypot(b.x-pl.x,b.y-pl.y)?a:b);pl.a=Math.atan2(t.y-pl.y,t.x-pl.x)}}}
+if(mouse.down){fire=true;pl.a=Math.atan2(mouse.y-pl.y,mouse.x-pl.x)}
+const ml=Math.max(1,Math.hypot(mx,my));pl.x=Math.min(W-14,Math.max(14,pl.x+mx/ml*190*dt));pl.y=Math.min(H-14,Math.max(14,pl.y+my/ml*190*dt));
+if(fire)shoot();
+for(const b of bu){b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;for(const e of en)if(e.hp>0&&b.t>0&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+3){e.hp-=b.d;b.t=0;if(e.hp<=0){score+=e.r>15?50:10;if(Math.random()<.18)drops.push({x:Math.max(20,Math.min(W-20,e.x)),y:Math.max(60,Math.min(H-80,e.y)),med:Math.random()<.35})}hud()}}
+for(const e of en){const a=Math.atan2(pl.y-e.y,pl.x-e.x);e.x+=Math.cos(a)*e.v*dt;e.y+=Math.sin(a)*e.v*dt;if(Math.hypot(pl.x-e.x,pl.y-e.y)<e.r+14){pl.hp-=25*dt;hud()}}
+drops=drops.filter(d=>{if(Math.hypot(d.x-pl.x,d.y-pl.y)>26)return true;if(d.med)pl.hp=Math.min(100,pl.hp+25);else{pl.ammo[1]+=10;pl.ammo[2]+=50}hud();return false});
+bu=bu.filter(b=>b.t>0);en=en.filter(e=>e.hp>0);
+if(pl.hp<=0){run=false;$('msg').textContent='باختی. امتیاز '+score.toLocaleString('fa')+'، موج '+wave.toLocaleString('fa');$('go').textContent='دوباره بازی کن';$('menu').style.display='flex'}else if(!en.length){next();hud()}}
+function circ(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function draw(){x.clearRect(0,0,W,H);x.strokeStyle='#ffffff0d';x.beginPath();for(let i=0;i<W;i+=48){x.moveTo(i,0);x.lineTo(i,H)}for(let j=0;j<H;j+=48){x.moveTo(0,j);x.lineTo(W,j)}x.stroke();
+for(const d of drops){x.fillStyle=d.med?'#5fd08a':'#f2b134';x.fillRect(d.x-9,d.y-9,18,18);x.fillStyle='#1f2a2e';if(d.med){x.fillRect(d.x-2,d.y-6,4,12);x.fillRect(d.x-6,d.y-2,12,4)}else x.fillRect(d.x-2,d.y-6,4,12)}
+for(const b of bu)circ(b.x,b.y,3,'#ffe29a');
+for(const e of en){circ(e.x,e.y,e.r,e.r>15?'#8e3b6b':'#e0565b');circ(e.x,e.y,e.r*.4,'#00000055')}
+x.save();x.translate(pl.x,pl.y);x.rotate(pl.a);x.fillStyle='#c9ced1';if(gi==0)x.fillRect(6,3,18,6);else if(gi==1){x.fillRect(4,2,28,9);x.fillStyle='#8a5a36';x.fillRect(4,2,10,9)}else{x.fillRect(4,2,30,7);x.fillRect(14,8,6,11)}circ(0,0,14,'#57b4e8');circ(3,0,7,'#f0c9a0');x.restore();
+for(const s of Object.values(sticks)){circ(s.ox,s.oy,42,'#ffffff14');const dx=s.x-s.ox,dy=s.y-s.oy,k=Math.min(1,42/(Math.hypot(dx,dy)||1));circ(s.ox+dx*k,s.oy+dy*k,18,'#ffffff44')}}
+function loop(t){const dt=Math.min(.033,(t-last)/1000);last=t;if(run){update(dt);draw()}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){mouse.down=true;mouse.x=e.clientX;mouse.y=e.clientY}else{cv.setPointerCapture(e.pointerId);sticks[e.pointerId]={ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,move:e.clientX<W/2}}});
+addEventListener('pointermove',e=>{const s=sticks[e.pointerId];if(s){s.x=e.clientX;s.y=e.clientY}mouse.x=e.clientX;mouse.y=e.clientY});
+['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{delete sticks[e.pointerId];if(e.pointerType==='mouse')mouse.down=false}));
+addEventListener('keydown',e=>{keys[e.code]=true;const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0&&run){gi=i;hud()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+$('go').onclick=start;
+</script>
+</body>
+</html>
