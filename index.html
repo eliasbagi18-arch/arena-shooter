@@ -19,7 +19,7 @@ button.on{border-color:var(--gun);color:var(--gun)}
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><span id="hp"></span><span id="wave"></span><span id="score"></span></div>
+<div id="hud"><span id="hp"></span><span id="wave"></span><span id="score"></span><span id="fps" dir="ltr"></span></div>
 <div id="guns"></div>
 <div id="menu"><h1>میدان تیر</h1><p id="msg">گوشی: انگشت سمت چپ برای حرکت، سمت راست برای نشانه‌گیری و شلیک.<br>کامپیوتر: WASD و موس، کلیدهای ۱ تا ۳ برای سلاح.</p><button id="go">شروع بازی</button></div>
 <script>
@@ -28,7 +28,7 @@ let fx=[],bg=null,flash=0;
 function spr(i,a,b,ang,s){x.save();x.translate(a,b);x.rotate(ang);x.drawImage(i,-i.width*s*.4,-i.height*s/2,i.width*s,i.height*s);x.restore()}
 function boom(a,b,c){for(let i=0;i<10;i++){const g=Math.random()*7,v=40+Math.random()*120;fx.push({x:a,y:b,vx:Math.cos(g)*v,vy:Math.sin(g)*v,t:.4,c})}}
 const cv=document.getElementById('c'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
-let W,H;function size(){const d=Math.min(devicePixelRatio||1,1.5);bg=null;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}size();addEventListener('resize',size);
+let W,H,k,n=0,ft=0;function size(){k=Math.max(1,Math.min(innerWidth,innerHeight)/420);W=innerWidth/k;H=innerHeight/k;const d=Math.min((devicePixelRatio||1)*k,1.25);bg=null;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);$('hud').style.zoom=$('guns').style.zoom=$('menu').style.zoom=k}size();addEventListener('resize',size);
 const guns=[{n:'تپانچه',cd:.3,p:1,s:.02,d:2,ammo:Infinity},{n:'شاتگان',cd:.7,p:6,s:.22,d:1.5,ammo:30},{n:'مسلسل',cd:.08,p:1,s:.09,d:1,ammo:150}];
 let pl,en,bu,drops,gi,score,wave,cool,run=false,last=0;
 const keys={},mouse={x:0,y:0,down:false},sticks={};
@@ -60,9 +60,9 @@ for(const e of en){circ(e.x+3,e.y+5,e.r,'#0004');spr(IMG.z,e.x,e.y,Math.atan2(pl
 circ(pl.x+3,pl.y+5,15,'#0004');spr(IMG['gsm'[gi]],pl.x,pl.y,pl.a,.9);
 if(flash>0)circ(pl.x+Math.cos(pl.a)*32-Math.sin(pl.a)*7,pl.y+Math.sin(pl.a)*32+Math.cos(pl.a)*7,7,'#ffe29acc');
 for(const s of Object.values(sticks)){circ(s.ox,s.oy,42,'#ffffff14');const dx=s.x-s.ox,dy=s.y-s.oy,k=Math.min(1,42/(Math.hypot(dx,dy)||1));circ(s.ox+dx*k,s.oy+dy*k,18,'#ffffff44')}}
-function loop(t){const dt=Math.min(.033,(t-last)/1000);last=t;if(run){update(dt);draw()}requestAnimationFrame(loop)}requestAnimationFrame(loop);
-cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){mouse.down=true;mouse.x=e.clientX;mouse.y=e.clientY}else{cv.setPointerCapture(e.pointerId);sticks[e.pointerId]={ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,move:e.clientX<W/2}}});
-addEventListener('pointermove',e=>{const s=sticks[e.pointerId];if(s){s.x=e.clientX;s.y=e.clientY}mouse.x=e.clientX;mouse.y=e.clientY});
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;n++;if(t-ft>=1000){$('fps').textContent='FPS '+Math.round(n*1000/(t-ft));n=0;ft=t}if(run){update(dt);draw()}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){mouse.down=true;mouse.x=e.clientX/k;mouse.y=e.clientY/k}else{cv.setPointerCapture(e.pointerId);sticks[e.pointerId]={ox:e.clientX/k,oy:e.clientY/k,x:e.clientX/k,y:e.clientY/k,move:e.clientX/k<W/2}}});
+addEventListener('pointermove',e=>{const s=sticks[e.pointerId];if(s){s.x=e.clientX/k;s.y=e.clientY/k}mouse.x=e.clientX/k;mouse.y=e.clientY/k});
 ['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{delete sticks[e.pointerId];if(e.pointerType==='mouse')mouse.down=false}));
 addEventListener('keydown',e=>{keys[e.code]=true;const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0&&run){gi=i;hud()}});
 addEventListener('keyup',e=>keys[e.code]=false);
